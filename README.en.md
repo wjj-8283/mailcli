@@ -130,6 +130,16 @@ java -Dgreenmail.setup.test.smtp -Dgreenmail.setup.test.imap \
 Point `imap_ssl` and `smtp_starttls` at `false` (GreenMail's 3143/3025 are plain-text ports), then
 `mailcli send` to yourself and `mailcli read` it back, comparing body and attachment bytes.
 
+## Agent skill (optional)
+
+The repo ships an agent skill at [`skills/mailcli/SKILL.md`](skills/mailcli/SKILL.md) — DeepSeek Harness skill
+format, readable as a plain playbook by any other agent tool. It encodes the test → list → read/send workflow
+plus the safety rules (never persist app passwords, never guess a recipient address).
+
+```bash
+mkdir -p ~/.dsh/skills && cp -r skills/mailcli ~/.dsh/skills/
+```
+
 ## Limitations
 
 - `LOGIN` auth only — **no OAuth2**. Gmail/Outlook need an app password, and tenants that enforce OAuth-only will not work.

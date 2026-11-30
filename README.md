@@ -130,6 +130,14 @@ java -Dgreenmail.setup.test.smtp -Dgreenmail.setup.test.imap \
 `mailcli send` 发给自己再 `mailcli read` 读回，逐字节比对正文与附件。完整用例见
 [docs/usage.md 第 9 节](docs/usage.md)。
 
+## Agent skill（可选）
+
+仓库里带了一份给 AI agent 用的 skill：[`skills/mailcli/SKILL.md`](skills/mailcli/SKILL.md)。它是 DeepSeek Harness 的 skill 格式，其他 agent 工具也能当操作手册读。里面固化了「先 `test` 探活 → `list` 找信 → `read`/`send`」的流程，以及授权码不许落盘、不许猜收件人地址这类约束。
+
+```bash
+mkdir -p ~/.dsh/skills && cp -r skills/mailcli ~/.dsh/skills/
+```
+
 ## 已知限制
 
 - 只支持 `LOGIN` 认证，**不支持 OAuth2**（Gmail/Outlook 需要开应用专用密码；启用强制 OAuth 的租户用不了）。
