@@ -13,6 +13,7 @@ mailcli 只做 IMAP/SMTP，不依赖任何服务商 SDK。下面是最常用的�
 | Outlook / Microsoft 365 | `outlook` | `outlook.office365.com:993` SSL | `smtp.office365.com:587` STARTTLS | 应用专用密码 / OAuth |
 | iCloud | 手填 | `imap.mail.me.com:993` SSL | `smtp.mail.me.com:587` STARTTLS | App 专用密码 |
 | 自建（Dovecot/Postfix 等） | 手填 | `<host>:993` | `<host>:465` 或 `587` | 账号密码 |
+| 本地测试（GreenMail） | 手填 | `<host>:3143` 明文 | `<host>:3025` 明文 | 账号密码 |
 
 ```bash
 mailcli config preset qq          # 写入主机和端口
@@ -42,6 +43,32 @@ mailcli config set ssl false      # 587 用 STARTTLS
 **Outlook / Microsoft 365**：账号安全 → 高级安全选项 → 应用密码。很多企业租户已强制 OAuth2，这类账号 `LOGIN` 认证会被拒，mailcli 目前不支持，见 README 的「已知限制」。
 
 **iCloud**：Apple ID → 登录与安全 → App 专用密码。iCloud 的 `From` 必须与登录地址一致。
+
+## 自建 / 本地服务器
+
+自建邮件服务器或本地测试服务器经常不带 TLS，或者走的是内部 CA：
+
+```bash
+# 明文 IMAP 143 / 明文 SMTP 25（仅限本机或内网）
+mailcli config set imap_host 127.0.0.1
+mailcli config set imap_port 143
+mailcli config set imap_ssl false
+mailcli config set smtp_host 127.0.0.1
+mailcli config set smtp_port 25
+mailcli config set ssl false
+mailcli config set smtp_starttls false
+```
+
+- `imap_ssl=false` 用 `imaplib.IMAP4`（明文），默认 `true` 走 `IMAP4_SSL`。
+- `smtp_starttls` 只在 `ssl=false` 时起作用：默认先 STARTTLS，置 `false` 才是纯明文 SMTP。
+
+GreenMail 这类测试服务器就是这种配置（IMAP 3143 / SMTP 3025，都是明文）：
+
+```bash
+java -Dgreenmail.setup.test.smtp -Dgreenmail.setup.test.imap \
+     -Dgreenmail.users='me:pass@example.com' -Dgreenmail.users.login=email \
+     -Dgreenmail.hostname=127.0.0.1 -jar greenmail-standalone-2.1.0.jar
+```
 
 ## 常见报错对照
 

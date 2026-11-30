@@ -22,14 +22,16 @@ mailcli — 极简邮箱命令行工具（纯 Python 标准库，零第三方依
   imap_port   IMAP 端口，SSL 默认 993
   smtp_host   SMTP 主机，如 smtp.qq.com
   smtp_port   SMTP 端口，SSL 默认 465；STARTTLS 用 587
-  ssl         true = SMTP 走 SSL(465)；false = 走 STARTTLS(587)。IMAP 恒用 SSL。
+  ssl         true = SMTP 走 SSL(465)；false = 走 STARTTLS(587)。
+  imap_ssl    true = IMAP 走 SSL(993)；false = 明文 IMAP（本地/内网测试，如 GreenMail）。
   user        登录邮箱（完整地址）
   password    授权码 / 应用专用密码（不是邮箱登录密码）
   from_addr   发件人地址，默认等于 user
 
 对应环境变量：
   MAILCLI_IMAP_HOST  MAILCLI_IMAP_PORT  MAILCLI_SMTP_HOST  MAILCLI_SMTP_PORT
-  MAILCLI_SSL  MAILCLI_USER  MAILCLI_PASSWORD  MAILCLI_FROM
+  MAILCLI_SSL  MAILCLI_IMAP_SSL  MAILCLI_SMTP_STARTTLS
+  MAILCLI_USER  MAILCLI_PASSWORD  MAILCLI_FROM
   MAILCLI_CONFIG（自定义配置文件路径）
 
 示例：
@@ -60,11 +62,11 @@ from email.header import decode_header, make_header
 from email.message import EmailMessage
 from email.utils import formatdate, getaddresses, parsedate_to_datetime
 
-__version__ = "1.0.0"
+__version__ = "1.1.0"
 
 DEFAULT_CONFIG_NAME = ".mailcli.json"
 
-# 常用邮箱预设（都为 SSL 993 / 465，Gmail、Outlook 走 STARTTLS 587）
+# 常用邮箱预设：IMAP 恒 993 SSL；SMTP 465 SSL 或 587 STARTTLS
 PRESETS = {
     "qq": {
         "imap_host": "imap.qq.com",
@@ -72,6 +74,8 @@ PRESETS = {
         "smtp_host": "smtp.qq.com",
         "smtp_port": 465,
         "ssl": True,
+        "imap_ssl": True,
+        "smtp_starttls": True,
     },
     "163": {
         "imap_host": "imap.163.com",
@@ -79,6 +83,8 @@ PRESETS = {
         "smtp_host": "smtp.163.com",
         "smtp_port": 465,
         "ssl": True,
+        "imap_ssl": True,
+        "smtp_starttls": True,
     },
     "126": {
         "imap_host": "imap.126.com",
@@ -86,6 +92,8 @@ PRESETS = {
         "smtp_host": "smtp.126.com",
         "smtp_port": 465,
         "ssl": True,
+        "imap_ssl": True,
+        "smtp_starttls": True,
     },
     "gmail": {
         "imap_host": "imap.gmail.com",
@@ -93,6 +101,8 @@ PRESETS = {
         "smtp_host": "smtp.gmail.com",
         "smtp_port": 587,
         "ssl": False,
+        "imap_ssl": True,
+        "smtp_starttls": True,
     },
     "outlook": {
         "imap_host": "outlook.office365.com",
@@ -100,6 +110,8 @@ PRESETS = {
         "smtp_host": "smtp.office365.com",
         "smtp_port": 587,
         "ssl": False,
+        "imap_ssl": True,
+        "smtp_starttls": True,
     },
 }
 
@@ -110,6 +122,8 @@ ENV_MAP = {
     "smtp_host": "MAILCLI_SMTP_HOST",
     "smtp_port": "MAILCLI_SMTP_PORT",
     "ssl": "MAILCLI_SSL",
+    "imap_ssl": "MAILCLI_IMAP_SSL",
+    "smtp_starttls": "MAILCLI_SMTP_STARTTLS",
     "user": "MAILCLI_USER",
     "password": "MAILCLI_PASSWORD",
     "from_addr": "MAILCLI_FROM",
@@ -121,6 +135,8 @@ DEFAULTS = {
     "imap_port": 993,
     "smtp_port": 465,
     "ssl": True,
+    "imap_ssl": True,
+    "smtp_starttls": True,
     "from_addr": "",
 }
 
@@ -146,7 +162,7 @@ def _coerce(key: str, value):
             return int(value)
         except (TypeError, ValueError):
             raise CliError(f"{key} 需要整数端口，收到 {value!r}")
-    if key == "ssl":
+    if key in ("ssl", "imap_ssl", "smtp_starttls"):
         if isinstance(value, bool):
             return value
         return str(value).strip().lower() in ("1", "true", "yes", "on")
@@ -252,7 +268,10 @@ def _connect_imap(eff: dict):
         raise CliError("缺少 imap_host / user / password，先跑 `mailcli config preset` + `config set`")
     port = int(eff.get("imap_port", 993))
     try:
-        imap = imaplib.IMAP4_SSL(host, port)
+        if eff.get("imap_ssl", True):
+            imap = imaplib.IMAP4_SSL(host, port)
+        else:
+            imap = imaplib.IMAP4(host, port)
         imap.login(user, pw)
     except imaplib.IMAP4.error as e:
         raise CliError(f"IMAP 连接/登录失败（{host}:{port}）：{e}")
@@ -378,7 +397,8 @@ def _find_body_text(msg) -> str:
     body = "\n".join(t for t in plain if t.strip())
     if not body:
         body = "\n".join(t for t in rich if t.strip())
-    return body.strip() or "(此邮件没有可显示的文本正文)"
+    # 只去首尾空行，行尾空格是正文的一部分，不能 strip 掉
+    return body.strip("\r\n") or "(此邮件没有可显示的文本正文)"
 
 
 def _iter_attachments(msg):
@@ -555,14 +575,16 @@ def _connect_smtp(eff):
         raise CliError("缺少 smtp_host / user / password，无法发送")
     port = int(eff.get("smtp_port", 465))
     use_ssl = bool(eff.get("ssl", True))
+    use_starttls = bool(eff.get("smtp_starttls", True))
     try:
         if use_ssl:
             session = smtplib.SMTP_SSL(host, port, timeout=30)
         else:
             session = smtplib.SMTP(host, port, timeout=30)
             session.ehlo()
-            session.starttls()
-            session.ehlo()
+            if use_starttls:
+                session.starttls()
+                session.ehlo()
         session.login(user, pw)
     except (smtplib.SMTPException, OSError) as e:
         raise CliError(f"SMTP 连接/登录失败（{host}:{port}）：{e}")
@@ -648,7 +670,12 @@ def _cmd_test(args, eff) -> int:
         try:
             session = _connect_smtp(eff)
             session.quit()
-            proto = "SSL" if eff.get("ssl", True) else "STARTTLS"
+            if eff.get("ssl", True):
+                proto = "SSL"
+            elif eff.get("smtp_starttls", True):
+                proto = "STARTTLS"
+            else:
+                proto = "plain"
             print(f"SMTP OK  : {eff.get('smtp_host')}:{eff.get('smtp_port')} ({proto})")
         except CliError as e:
             print(f"SMTP 失败: {e}", file=sys.stderr)

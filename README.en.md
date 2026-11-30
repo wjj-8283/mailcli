@@ -92,6 +92,8 @@ Default file: `~/.mailcli.json`, written with mode `0600`. Precedence: **env var
 | `smtp_host` | `MAILCLI_SMTP_HOST` | SMTP host | — |
 | `smtp_port` | `MAILCLI_SMTP_PORT` | SMTP port | `465` |
 | `ssl` | `MAILCLI_SSL` | `true` = SSL (465), `false` = STARTTLS (587) | `true` |
+| `imap_ssl` | `MAILCLI_IMAP_SSL` | `false` = plain IMAP (local/self-hosted, e.g. GreenMail) | `true` |
+| `smtp_starttls` | `MAILCLI_SMTP_STARTTLS` | only when `ssl=false`; `false` = plain SMTP | `true` |
 | `user` | `MAILCLI_USER` | Full login address | — |
 | `password` | `MAILCLI_PASSWORD` | App password / auth code | — |
 | `from_addr` | `MAILCLI_FROM` | From header | same as `user` |
@@ -113,6 +115,20 @@ mailcli test --all && mailcli send --to me@example.com --subject hi --body ok
 ```
 
 More in [docs/usage.md](docs/usage.md); runnable scripts live in [examples/](examples/).
+
+### Self-test with GreenMail
+
+No real mailbox needed — a throwaway in-memory server is enough to verify send/receive,
+attachment bytes and UID semantics:
+
+```bash
+java -Dgreenmail.setup.test.smtp -Dgreenmail.setup.test.imap \
+     -Dgreenmail.users='me:pass@example.com' -Dgreenmail.users.login=email \
+     -Dgreenmail.hostname=127.0.0.1 -jar greenmail-standalone-2.1.0.jar
+```
+
+Point `imap_ssl` and `smtp_starttls` at `false` (GreenMail's 3143/3025 are plain-text ports), then
+`mailcli send` to yourself and `mailcli read` it back, comparing body and attachment bytes.
 
 ## Limitations
 

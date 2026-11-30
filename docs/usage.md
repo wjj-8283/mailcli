@@ -118,3 +118,39 @@ else
   echo "邮件通道不可用" >&2 && exit 1
 fi
 ```
+
+## 9. 本地用 GreenMail 自测（不碰真实邮箱）
+
+GreenMail 是一个内存邮件服务器，收发都在进程里，起停干净，适合验证「发出去的正文和附件，读回来是不是一模一样」。
+
+```bash
+# 1. 起服务器（IMAP 3143 / SMTP 3025，均为明文）
+java -Dgreenmail.setup.test.smtp -Dgreenmail.setup.test.imap \
+     -Dgreenmail.users='me:pass@example.com' -Dgreenmail.users.login=email \
+     -Dgreenmail.hostname=127.0.0.1 -jar greenmail-standalone-2.1.0.jar
+
+# 2. 测试账号配置（注意 imap_ssl / smtp_starttls 都要 false）
+cat > /tmp/greenmail.json <<'JSON'
+{
+  "imap_host": "127.0.0.1", "imap_port": 3143, "imap_ssl": false,
+  "smtp_host": "127.0.0.1", "smtp_port": 3025, "ssl": false, "smtp_starttls": false,
+  "user": "me@example.com", "password": "pass"
+}
+JSON
+
+# 3. 发给自己：正文 + 附件
+mailcli --config /tmp/greenmail.json send --to me@example.com \
+  --subject "往返测试" --body-file ./body.txt --attach ./report.pdf
+
+# 4. 读回来：正文打到屏幕，附件落到 ./back
+uid=$(mailcli --config /tmp/greenmail.json list --uids)
+mailcli --config /tmp/greenmail.json read --uid "$uid" --attach-dir ./back
+
+# 5. 附件做字节级校验
+shasum -a 256 ./report.pdf ./back/report.pdf
+```
+
+正文用眼睛或机器比对都行——`read` 输出的正文就在两条 72 个等号后的分隔线之间，
+行尾空格会原样保留（`BODY.PEEK` + 不解码改写）。想自动化就比对 `read` 的 stdout 与 `body.txt`。
+
+验证点至少要有：主题（中文/编码头）、正文逐字（含行尾空格）、附件 sha256、读后仍是 UNSEEN、两封信的 UID 不串。

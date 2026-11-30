@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "mailcli"
-version = "1.0.0"
+version = "1.1.0"
 description = "极简邮箱命令行工具：列信、读正文、下附件、发带附件邮件。纯 Python 标准库，零依赖。"
 readme = "README.md"
 requires-python = ">=3.8"

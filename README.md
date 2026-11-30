@@ -92,6 +92,8 @@ mailcli send --to someone@example.com --subject "报告" \
 | `smtp_host` | `MAILCLI_SMTP_HOST` | SMTP 主机 | — |
 | `smtp_port` | `MAILCLI_SMTP_PORT` | SMTP 端口 | `465` |
 | `ssl` | `MAILCLI_SSL` | `true` 走 SSL(465)，`false` 走 STARTTLS(587) | `true` |
+| `imap_ssl` | `MAILCLI_IMAP_SSL` | `false` 用明文 IMAP（本地/内网测试，如 GreenMail） | `true` |
+| `smtp_starttls` | `MAILCLI_SMTP_STARTTLS` | 仅 `ssl=false` 时生效；`false` 用明文 SMTP（本地中继） | `true` |
 | `user` | `MAILCLI_USER` | 登录邮箱完整地址 | — |
 | `password` | `MAILCLI_PASSWORD` | 授权码 / 应用专用密码 | — |
 | `from_addr` | `MAILCLI_FROM` | 发件人地址 | 同 `user` |
@@ -112,7 +114,21 @@ export MAILCLI_USER=bot@qq.com MAILCLI_PASSWORD="$MAIL_PASSWORD"
 mailcli test --all && mailcli send --to me@example.com --subject hi --body ok
 ```
 
-更多（多账号、定时汇总、把处理结果回信给发件人）见 [docs/usage.md](docs/usage.md)，可直接运行的脚本在 [examples/](examples/)。
+更多（多账号、定时汇总、把处理结果回信给发件人、用 GreenMail 本地自测）见 [docs/usage.md](docs/usage.md)，可直接运行的脚本在 [examples/](examples/)。
+
+### 本地自测（GreenMail）
+
+不需要真实邮箱，起一个内存邮件服务器就能验证收发、附件和 uid 语义：
+
+```bash
+java -Dgreenmail.setup.test.smtp -Dgreenmail.setup.test.imap \
+     -Dgreenmail.users='me:pass@example.com' -Dgreenmail.users.login=email \
+     -Dgreenmail.hostname=127.0.0.1 -jar greenmail-standalone-2.1.0.jar
+```
+
+配置里把 `imap_ssl` / `smtp_starttls` 都设为 `false`（GreenMail 的 3143/3025 是明文端口），即可
+`mailcli send` 发给自己再 `mailcli read` 读回，逐字节比对正文与附件。完整用例见
+[docs/usage.md 第 9 节](docs/usage.md)。
 
 ## 已知限制
 
