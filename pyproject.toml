@@ -1,0 +1,36 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "mailcli"
+version = "1.0.0"
+description = "极简邮箱命令行工具：列信、读正文、下附件、发带附件邮件。纯 Python 标准库，零依赖。"
+readme = "README.md"
+requires-python = ">=3.8"
+license = { text = "MIT" }
+authors = [{ name = "wjj-8283" }]
+keywords = ["email", "imap", "smtp", "cli", "attachments", "command-line", "no-dependencies"]
+classifiers = [
+    "Development Status :: 5 - Production/Stable",
+    "Environment :: Console",
+    "Intended Audience :: End Users/Desktop",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: MIT License",
+    "Operating System :: OS Independent",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3 :: Only",
+    "Topic :: Communications :: Email",
+    "Topic :: Utilities",
+]
+
+[project.urls]
+Homepage = "https://github.com/wjj-8283/mailcli"
+Source = "https://github.com/wjj-8283/mailcli"
+Issues = "https://github.com/wjj-8283/mailcli/issues"
+
+[project.scripts]
+mailcli = "mailcli:main"
+
+[tool.setuptools]
+py-modules = ["mailcli"]

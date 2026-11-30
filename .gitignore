@@ -1,0 +1,25 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.venv/
+venv/
+
+# 本机配置：里面是授权码，永远不要提交
+.mailcli.json
+*.mailcli.json
+tmp-cfg.json
+
+# 邮件与附件产物
+attachments/
+received/
+mail/
+*.eml
+
+# 编辑器 / 系统
+.DS_Store
+.idea/
+.vscode/
+*.swp
